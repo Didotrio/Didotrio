@@ -56,3 +56,5 @@ dkms.conf
 build/
 didotrio
 logs/*.log
+test_elizan
+test_elizan_tsan
