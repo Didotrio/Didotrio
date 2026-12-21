@@ -44,6 +44,14 @@
  */
 #define WAIT_SLICE_MS   100
 
+/*
+ * Dönüştürücü (B>C>A) girdi kilidini tutarken çıktı kilidini almadan önce
+ * bu kadar bekler (kritik bölgedeki "dönüştürme işlemi" simülasyonu).
+ * İki kilit arasındaki pencereyi genişletir; böylece Deney 3'te zıt sıralı
+ * kilit alma tutarlı biçimde döngüsel beklemeye yol açar.
+ */
+#define NESTED_LOCK_DELAY_MS 2
+
 /* Kilitlenme dedektörünün tarama aralığı (ms) */
 #define DEADLOCK_SCAN_MS 500
 
@@ -283,6 +291,14 @@ int  buffer_is_empty(BoundedBuffer *b);
 /* Başarılıysa 0, sistem kapanırken beklemeden çıkıldıysa -1 döner. */
 int  buffer_put(Simulation *sim, ThreadCtx *t, BoundedBuffer *b, int value);
 int  buffer_get(Simulation *sim, ThreadCtx *t, BoundedBuffer *b, Item *out);
+
+/*
+ * Dönüştürücü için atomik aktarım: girdi tamponunun kilidini tutarken çıktı
+ * tamponunun kilidini alır (önce girdi, sonra çıktı), öğeyi girdiden çıktıya
+ * taşır. moved: taşınan öğe. 0: başarılı, -1: kapanma/hata.
+ */
+int  buffer_transfer(Simulation *sim, ThreadCtx *t,
+                     BoundedBuffer *in, BoundedBuffer *out, Item *moved);
 
 /* Durumu dedektöre bildiren mutex sarmalayıcıları (log + sahip takibi) */
 int  tracked_lock(Simulation *sim, ThreadCtx *t, BoundedBuffer *b);
