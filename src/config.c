@@ -240,6 +240,12 @@ static int parse_link(char *line, int ln, SystemConfig *cfg)
         config_error(ln, "'B>C>A' bicimi: bastaki ve sondaki tanimli tampon, ortadaki is parcacigi olmali");
         return -1;
     }
+    if (in == out) {
+        /* Aynı tamponun kilidini iki kez almak kendi kendine kilitlenme olur */
+        config_error(ln, "donusturucunun girdi ve cikti tamponu ayni olamaz ('%s>%s>%s')",
+                     tok[0], tok[1], tok[2]);
+        return -1;
+    }
     return add_thread(cfg, ln, tok[1], THREAD_TRANSFORMER, in, out);
 }
 
