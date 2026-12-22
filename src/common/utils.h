@@ -156,7 +156,8 @@ typedef struct {
  *   TRANSFORMER, girdi tamponunun kilidini tutarken çıktı tamponunun kilidini
  *   de alır (önce girdi, sonra çıktı). Dolayısıyla "A>C1>B" ile "B>C2>A"
  *   birlikte kullanılırsa kilitler zıt sırada alınır ve döngüsel bekleme
- *   oluşur.
+ *   oluşur. --ordered-locks seçeneğinde (sim->ordered_locks=1) ise iki tampon
+ *   da küçük indeksliden başlayarak alınır; döngüsel kilit beklemesi olmaz.
  */
 typedef struct {
     char       id[MAX_NAME_LEN];    /* "P1", "C3", ...                    */
@@ -248,6 +249,7 @@ typedef struct Simulation {
 
     atomic_int     running;             /* 0 olunca herkes çıkış yapar    */
     long long      start_ns;            /* Başlangıç zamanı (monotonik)   */
+    int            ordered_locks;       /* 1: dönüştürücüler kilitleri küresel sırayla alır (--ordered-locks) */
 
     FILE          *log_file;            /* NULL ise yalnızca ekran        */
     unsigned       console_mask;        /* Ekrana yazılacak olay türleri (LOG_BIT) */

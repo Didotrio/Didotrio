@@ -37,6 +37,7 @@ Seçenekler:
 - `-v, --verbose`: Kilit alma/bırakma dahil tüm olayları ekrana yazar.
 - `--compact`: Yalnızca üretim, tüketim, kilitlenme, bilgi ve hata olaylarını ekrana yazar.
 - `-q, --quiet`: Yalnızca bilgi, kilitlenme ve hata olaylarını ekrana yazar.
+- `--ordered-locks`: Dönüştürücüler iki tamponun kilidini her zaman küçük indeksli tampondan başlayarak alır (küresel kilit sırası; kilit kaynaklı kilitlenmeyi önler).
 - `-h, --help`: Yardım mesajını gösterir.
 
 Varsayılan (otomatik) modda düşük yükte (Deney 1) tüm kilit logları, yüksek yükte (Deney 2–5) ise ekranı aşırı şişirmemek için üretim, tüketim ve kilitlenme olayları gösterilir. Uygulama kilitlenme tespit edildiğinde temiz kapanır ve çıkış kodu `0` döner (yalnızca argüman, yapılandırma veya başlatma hatasında `1` döner).
@@ -90,3 +91,30 @@ Didotrio/
 ├── logs/                   # Deney çalıştırma çıktıları (make run-expN)
 └── docs/                   # Teknik rapor (REPORT.pdf)
 ~~~
+
+## Deney Çıktıları ve CSV Kullanımı
+
+`make run-expN` her deney için üç çıktı üretir:
+- `logs/expN.log`: Ekran çıktısı (Deney 1 ve 3'te kilit alma/bırakma dahil tüm olaylar, diğerlerinde özet).
+- `logs/expN.full.log`: Kilit alma/bırakma dahil **tüm** olaylar.
+- `logs/results.csv`: Tüm deneylerin özet metrikleri (`make run-all` dosyayı sıfırdan oluşturur).
+
+Tek bir deneyin metriklerini kendi CSV dosyanıza eklemek için:
+
+~~~bash
+./didotrio configs/exp1.conf -c sonuclar.csv
+~~~
+
+## `--ordered-locks` Notu
+
+- **Deney 3** varsayılan kilit sırasıyla çalışır: `A>C1>B` ve `B>C2>A` kilitleri zıt sırada aldığı için kilitlenme oluşur, dedektör bunu raporlar ve program temiz kapanır.
+- **Deney 5** `make run-exp5` ile `--ordered-locks` seçeneğiyle çalışır. Küresel kilit sırası kilit kaynaklı kilitlenmeyi engellediği için döngüsel bağımlılık senaryosu 60 saniye boyunca ölçülebilir.
+- Seçenek yalnızca dönüştürücülerin (`B>C>A` biçimi) kilit sırasını etkiler.
+
+## Grup Üyeleri
+
+| Ad Soyad | Öğrenci No | Görev |
+|---|---|---|
+| Elizan Baba (Grup Temsilcisi) | B241210067 | Tampon, üretici ve tüketici modülleri |
+| Ayşegül Ülker | B241210055 | Kilitlenme tespiti ve simülasyon yaşam döngüsü |
+| Şekife Nur Çakmakçı | B241210567 | Performans metrikleri, `main`, README |

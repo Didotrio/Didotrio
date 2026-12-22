@@ -20,7 +20,7 @@ DEPS := $(OBJS:.o=.d)
 
 EXPS := run-exp1 run-exp2 run-exp3 run-exp4 run-exp5
 
-.PHONY: all clean rebuild run-all help $(EXPS)
+.PHONY: all clean rebuild run-all clean-results help $(EXPS)
 
 all: $(TARGET)
 
@@ -33,12 +33,26 @@ $(BUILD)/%.o: src/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
-# Her deney: ./didotrio configs/expN.conf  (çıktı hem ekrana hem logs/ altına)
+# Deneye özel seçenekler:
+#   exp1, exp3 : -v tüm kilit al/bırak loglarını ekrana yazar (kısa deneyler)
+#   exp5       : --ordered-locks küresel kilit sırası (kilit kaynaklı kilitlenmeyi önler)
+OPTS_exp1 := -v
+OPTS_exp2 :=
+OPTS_exp3 := -v
+OPTS_exp4 :=
+OPTS_exp5 := --ordered-locks
+
+# Her deney: ekran çıktısı logs/expN.log, TÜM olayları içeren log logs/expN.full.log,
+# özet metrikler logs/results.csv dosyasına yazılır.
 $(EXPS): run-%: all
 	@mkdir -p logs
-	./$(TARGET) configs/$*.conf | tee logs/$*.log
+	./$(TARGET) configs/$*.conf $(OPTS_$*) -l logs/$*.full.log -c logs/results.csv | tee logs/$*.log
 
-run-all: $(EXPS)
+# Tüm deneyler sırayla; CSV her toplu çalıştırmada sıfırdan başlar
+clean-results:
+	@rm -f logs/results.csv
+
+run-all: clean-results $(EXPS)
 
 clean:
 	rm -rf $(BUILD) $(TARGET)

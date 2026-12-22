@@ -14,6 +14,7 @@
  *   -v, --verbose       Tüm log olaylarını (kilit alma/bırakma dahil) ekrana yazar
  *       --compact       Yalnızca üretim, tüketim, kilitlenme, bilgi ve hataları yazar
  *   -q, --quiet         Yalnızca bilgi, kilitlenme ve hata olaylarını ekrana yazar
+ *       --ordered-locks Dönüştürücüler kilitleri küresel sırayla alır (kilitlenmeyi önler)
  *   -h, --help          Kullanım bilgisini gösterir
  */
 
@@ -43,6 +44,7 @@ static void print_usage(const char *prog, FILE *out)
             "  -v, --verbose       Tum kilit/bekleme loglarini ekrana yazar\n"
             "      --compact       Uretim, tuketim ve kilitlenme loglarini yazar\n"
             "  -q, --quiet         Yalnizca bilgi, kilitlenme ve hata loglarini yazar\n"
+            "      --ordered-locks Donusturuculer kilitleri kucuk indeksli tampondan baslayarak alir\n"
             "  -h, --help          Bu yardim mesajini gosterir\n",
             prog);
 }
@@ -103,6 +105,7 @@ int main(int argc, char **argv)
     const char    *log_path    = NULL; /* Makefile tee kullandığı için varsayılan NULL */
     const char    *csv_path    = NULL;
     ConsoleLogMode log_mode    = LOG_MODE_AUTO;
+    int            ordered_locks = 0;     /* --ordered-locks: küresel kilit sırası */
 
     /* Komut satırı argümanlarını ayrıştır */
     for (int i = 1; i < argc; i++) {
@@ -115,6 +118,8 @@ int main(int argc, char **argv)
             log_mode = LOG_MODE_COMPACT;
         } else if (strcmp(argv[i], "-q") == 0 || strcmp(argv[i], "--quiet") == 0) {
             log_mode = LOG_MODE_QUIET;
+        } else if (strcmp(argv[i], "--ordered-locks") == 0) {
+            ordered_locks = 1;
         } else if (strcmp(argv[i], "-l") == 0 || strcmp(argv[i], "--log") == 0) {
             if (i + 1 >= argc) {
                 fprintf(stderr, "Hata: %s secenegi icin dosya yolu belirtilmelidir.\n", argv[i]);
@@ -162,6 +167,13 @@ int main(int argc, char **argv)
 
     /* 2) Ekran log maskesini uygula ve yüklenen yapılandırmayı özetle */
     sim->console_mask = resolve_console_mask(log_mode, sim->config.thread_count);
+
+    /* Kilit sırası seçeneği, thread'ler başlamadan önce (simulation_run öncesi) uygulanır */
+    sim->ordered_locks = ordered_locks;
+    if (ordered_locks)
+        log_event(sim, LOG_INFO, NULL,
+                  "--ordered-locks etkin: donusturuculer kilitleri kucuk indeksli tampondan baslayarak alir");
+
     config_print(&sim->config);
 
     /* 3) Simülasyonu çalıştır (tüm thread'leri başlat, bekle, join et, metrikleri hesapla) */
