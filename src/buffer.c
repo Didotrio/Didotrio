@@ -341,13 +341,17 @@ int buffer_get(Simulation *sim, ThreadCtx *t, BoundedBuffer *b, Item *out)
  * ==================================================================== */
 
 /*
- * Önce girdi tamponunun kilidi, SONRA çıktı tamponunun kilidi alınır ve
- * ikisi birden tutulurken öğe taşınır. Öğe, çıktıya yazıldıktan sonra
- * girdiden silinir; böylece aktarım ya tamamen olur ya hiç olmaz.
+ * Aktarım, iki tamponun kilidi birlikte tutularak yapılır. Öğe çıktıya
+ * yazıldıktan sonra girdiden silinir; aktarım ya tamamen olur ya hiç olmaz.
  *
- * "A>C1>B" ile "B>C2>A" aynı anda çalışırsa kilitler zıt sırada alınır:
- *   C1: A'yı tutar, B'yi ister      C2: B'yi tutar, A'yı ister
- * Bu, Deney 3'ün döngüsel bekleme (deadlock) senaryosudur.
+ * KİLİT SIRASI:
+ *   Varsayılan (ordered_locks=0): önce girdi, sonra çıktı tamponunun kilidi.
+ *     "A>C1>B" ile "B>C2>A" birlikte çalışırsa kilitler zıt sırada alınır:
+ *       C1: A'yı tutar, B'yi ister      C2: B'yi tutar, A'yı ister
+ *     Bu, Deney 3'ün döngüsel bekleme (deadlock) senaryosudur.
+ *   --ordered-locks (ordered_locks=1): her dönüştürücü, yönünden bağımsız
+ *     olarak önce küçük indeksli tamponun kilidini alır (küresel kilit sırası).
+ *     Döngüsel kilit beklemesi imkânsız olur; Deney 5 böylece 60 sn çalışır.
  */
 int buffer_transfer(Simulation *sim, ThreadCtx *t,
                     BoundedBuffer *in, BoundedBuffer *out, Item *moved)
@@ -366,34 +370,37 @@ int buffer_transfer(Simulation *sim, ThreadCtx *t,
         return -1;
     }
 
-    /* 2) Önce girdi kilidi */
-    if (tracked_lock(sim, t, in) != 0) {
+    /* 2) Kilit sırasını belirle (varsayılan: girdi önce; küresel sırada: küçük indeks önce) */
+    BoundedBuffer *first  = in;
+    BoundedBuffer *second = out;
+    if (sim->ordered_locks && out->index < in->index) {
+        first  = out;
+        second = in;
+    }
+
+    /* 3) İlk kilit, kritik bölgedeki "dönüştürme" gecikmesi, ardından ikinci kilit */
+    if (tracked_lock(sim, t, first) != 0) {
         sem_post(&in->full_slots);
         sem_post(&out->empty_slots);
         return -1;
     }
+    sleep_ms(NESTED_LOCK_DELAY_MS);
 
-    int rc = peek_locked(sim, t, in, moved);
-
-    /* 3) Girdi kilidi elde: "dönüştürme" işlemi, ardından çıktı kilidi */
-    if (rc == 0) {
-        sleep_ms(NESTED_LOCK_DELAY_MS);
-
-        if (tracked_lock(sim, t, out) != 0) {
-            rc = -1;                        /* kapanma: hiçbir veri değişmedi */
-        } else {
+    int rc = -1;
+    if (tracked_lock(sim, t, second) == 0) {
+        rc = peek_locked(sim, t, in, moved);
+        if (rc == 0)
             rc = insert_locked(sim, t, out, moved->value);
-            tracked_unlock(sim, t, out);
-            if (rc == 0) {
-                drop_head_locked(in);       /* yalnızca çıktıya yazıldıysa sil */
-                log_event(sim, LOG_CONSUME, t->cfg->id, "tuketti: %d <- %s",
-                          moved->value, in->name);
-                log_event(sim, LOG_PRODUCE, t->cfg->id, "uretti: %d -> %s",
-                          moved->value, out->name);
-            }
+        if (rc == 0) {
+            drop_head_locked(in);           /* yalnızca çıktıya yazıldıysa sil */
+            log_event(sim, LOG_CONSUME, t->cfg->id, "tuketti: %d <- %s",
+                      moved->value, in->name);
+            log_event(sim, LOG_PRODUCE, t->cfg->id, "uretti: %d -> %s",
+                      moved->value, out->name);
         }
+        tracked_unlock(sim, t, second);
     }
-    tracked_unlock(sim, t, in);
+    tracked_unlock(sim, t, first);
 
     /* 4) Semaforları sonuca göre güncelle */
     if (rc == 0) {
