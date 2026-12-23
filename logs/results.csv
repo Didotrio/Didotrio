@@ -1,0 +1,6 @@
+experiment,elapsed_sec,total_produced,total_consumed,total_transformed,throughput_per_sec,avg_item_wait_ms,total_block_ms,avg_thread_block_ms,deadlock_count,cpu_user_sec,cpu_sys_sec
+exp1,60.094,11764,11764,0,195.76,0.239,349.340,87.335,0,0.741,0.659
+exp2,60.094,58840,58840,0,979.13,0.373,3690.863,184.543,0,2.778,3.357
+exp3,1.015,8,3,1,2.95,1004.368,8992.668,999.185,1,0.000,0.007
+exp4,60.052,4776,4776,0,79.53,0.163,551601.689,39400.121,0,0.444,0.680
+exp5,60.088,1198,1198,2396,19.94,1.574,558673.692,46556.141,0,0.308,0.423
